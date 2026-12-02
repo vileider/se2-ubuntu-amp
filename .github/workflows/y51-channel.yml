@@ -26,7 +26,9 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
+          ref: main
           persist-credentials: false
+      - run: python3 -m unittest discover -s release
       - id: check
         run: python3 release/channel.py check
 
@@ -71,5 +73,6 @@ jobs:
           python3 release/channel.py promote --version "$VERSION" --output "$RUNNER_TEMP/candidate"
           python3 -m unittest test_update_plugin
           git add -- "updates/Y51-SE2Online-${VERSION}-AMP.zip" updates/stable-4.0.0.3169.json
+          if git diff --cached --quiet; then exit 0; fi
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Publish compatible Y51 $VERSION for AMP"
           git push origin HEAD:main

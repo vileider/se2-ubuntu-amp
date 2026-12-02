@@ -1,6 +1,6 @@
 # Space Engineers 2 dedicated server on Ubuntu with AMP
 
-Run a headless **Space Engineers 2 4.0.0.3169** server with **Y51 SE2 Online 0.18.5** on Ubuntu 24.04 x86-64. CubeCoders AMP manages the Linux process, console commands, player count, world saves and shutdown. Players use the matching Y51 client plugin. This is an unofficial community port.
+Run a headless **Space Engineers 2 4.0.0.3169** server with Y51 SE2 Online on Ubuntu 24.04 x86-64. The initial installation uses Y51 0.18.5. **Status → Update** installs the [current Linux release](updates/stable-4.0.0.3169.json). CubeCoders AMP manages the Linux process, console commands, player count, world saves and shutdown. Players use the matching Y51 client plugin. This is an unofficial community port.
 
 The original deployment hosted a world in Docker, accepted an in-game LAN connection, saved on shutdown and loaded an imported world with a planet. The server runs with .NET 10 and Pulsar for Linux. LinuxCompat2 and native wrappers still use components from the Windows game runtime. The installation below reconstructs that deployment from upstream downloads on your own host.
 
@@ -70,7 +70,7 @@ After `SE2_CONTRACT_ADMIN_OK`, start the game. Use the server's **Console**. The
 
 Completion uses the game's terminal reward operation, including credits, physical items, block unlocks and sector progression as defined by that contract. In faction mode the native reward can reach multiple faction members. Check which contract was previously finished before using this on a rollback. Past payouts missing from the recovered contract history cannot be detected. The command requires a loaded issuing terminal and refuses ambiguous contracts, mixed progress within the group, conflicts with another active group, global contract sharing and repeatable contracts.
 
-The normal **Status → Update** button selects the published stable Y51 DLL. To keep using these opt-in commands after a standard update, rerun the same installer with the game stopped. Reinstalls of the same build use the cached DLL. To switch back explicitly, add `--restore` to the installer command.
+The normal **Status → Update** button selects the published stable Y51 DLL. The optional contract-admin installer above supports the 0.18.5 base only. On newer releases use the separate [SE2 Mission Recovery add-on](https://github.com/vileider/se2-kemik-recovery) for mission recovery from the AMP console.
 
 ## Update the plugin from the AMP panel
 
@@ -113,7 +113,7 @@ The [Linux release workflow](https://github.com/vileider/se2-ubuntu-amp/actions/
 
 Only a passing build can publish the versioned ZIP and its checksums together. The existing **Status → Update** button reads this channel on each click, including on already deployed v5/v6 instances. GitHub checks and builds while the server is running. The operator chooses when to stop the game and install the published package.
 
-A failed check leaves the last working package available. Open the workflow run to see the failed step, for example a changed game engine, plugin content, dependency project or Linux patch. GHA scheduling can be delayed. Engine and content migrations require a separate compatibility update. Downloaded game files stay on the temporary build runner. Published packages contain the Linux Y51 DLL and upstream license.
+A failed check leaves the last working package available. Open the workflow run to see the failed step, for example a changed game engine, plugin content, dependency project or Linux patch. GitHub can delay scheduled runs. Engine and content migrations require a separate compatibility update. Downloaded game files stay on the temporary build runner. Published packages contain the Linux Y51 DLL and upstream license.
 
 ### File Manager fallback for 0.18.4
 

@@ -104,8 +104,18 @@ def promote(artifact, expected):
     manifest = json.loads((artifact / "channel.json").read_bytes())
     if manifest["version"] != expected or manifest["engine_sha256"] != ENGINE_SHA:
         raise ValueError("Release does not match the requested engine and version")
-    if number(expected) <= number(json.loads(CHANNEL.read_bytes())["version"]):
-        raise ValueError("Refusing to overwrite or downgrade the stable release")
+    if not re.fullmatch("[0-9a-f]{40}", manifest["source_commit"]):
+        raise ValueError("Missing upstream commit")
+    current = json.loads(CHANNEL.read_bytes())
+    if number(expected) < number(current["version"]):
+        raise ValueError("Refusing to downgrade the stable release")
+    target = CHANNEL.parent / f"Y51-SE2Online-{expected}-AMP.zip"
+    if number(expected) == number(current["version"]):
+        if (manifest["source_commit"] != current.get("source_commit")
+                or sha256(target.read_bytes()).hexdigest() != current["zip_sha256"]):
+            raise ValueError("Published version or source has changed; refusing to overwrite")
+        print(f"Y51 {expected} has already been published")
+        return
     archive = artifact / "package.zip"
     if archive.stat().st_size > 32 << 20 or sha256(archive.read_bytes()).hexdigest() != manifest["zip_sha256"]:
         raise ValueError("Invalid release ZIP")
@@ -114,7 +124,6 @@ def promote(artifact, expected):
             raise ValueError("Unexpected release contents")
         if sha256(bundle.read(DLL)).hexdigest() != manifest["dll_sha256"]:
             raise ValueError("Invalid Linux DLL")
-    target = CHANNEL.parent / f"Y51-SE2Online-{expected}-AMP.zip"
     if target.exists():
         raise ValueError("Versioned package already exists")
     shutil.copyfile(archive, target)
