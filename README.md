@@ -107,9 +107,13 @@ sudo -iu amp python3 /home/amp/.ampdata/instances/ADS01/Plugins/ADSModule/Deploy
 
 The helper backs up `GenericModule.kvp` next to the original. It copies the two update stages into the existing instance while its panel is stopped. If the panel was running, the helper restarts it and checks the stages inside the container. After `SE2_UPDATE_STAGES_OK (container)`, open the game instance and click **Status → Update**. If the check reports `offline instance`, start the instance in ADS first.
 
-### Publishing the next compatible plugin
+### Automatic Linux releases
 
-For a DLL-only update compatible with the same runtime and content, commit the versioned ZIP under `updates/` and update the version and both package hashes in `updates/stable-4.0.0.3169.json` together. ZIPs contain the patched DLL and upstream license. Each click checks this channel. Changes that need new engine binaries, content or dependencies require a separate migration.
+The [Linux release workflow](https://github.com/vileider/se2-ubuntu-amp/actions/workflows/y51-channel.yml) checks the Y51 author's dedicated-server feed twice an hour. Operators can also trigger a check with **Run workflow**. The first build of a newer version locates its version commit in the official source repository, checks the game version and DLL-only compatibility, applies the Linux patch and builds against the pinned dedicated game assemblies. A Linux smoke test loads the DLL and checks the headless platform, profiler, console and save methods.
+
+Only a passing build can publish the versioned ZIP and its checksums together. The existing **Status → Update** button reads this channel on each click, including on already deployed v5/v6 instances. GitHub checks and builds while the server is running. The operator chooses when to stop the game and install the published package.
+
+A failed check leaves the last working package available. Open the workflow run to see the failed step, for example a changed game engine, plugin content, dependency project or Linux patch. GHA scheduling can be delayed. Engine and content migrations require a separate compatibility update. Downloaded game files stay on the temporary build runner. Published packages contain the Linux Y51 DLL and upstream license.
 
 ### File Manager fallback for 0.18.4
 

@@ -1,7 +1,9 @@
 __pycache__/
 *.pyc
 *.zip
-!/updates/Y51-SE2Online-0.18.5-AMP.zip
+!/updates/Y51-SE2Online-*-AMP.zip
+/release/smoke/bin/
+/release/smoke/obj/
 *.tar.gz
 /SpaceEngineers2/
 /state/
