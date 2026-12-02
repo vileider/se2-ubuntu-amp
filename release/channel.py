@@ -86,8 +86,10 @@ def build(version, output, game=None):
         subprocess.run(["dotnet", "build", str(project), "-c", "Release", f"-p:SE2Bin={game.resolve()}",
                         "-p:ContinuousIntegrationBuild=true", "--verbosity", "quiet"], check=True)
         plugin = project.parent / "bin/Release"
+        # The AMP launcher JITs the game IL on Linux. The shipped ReadyToRun images target Windows.
         subprocess.run(["dotnet", "run", "--project", str(ROOT / "release/smoke/Smoke.csproj"),
-                        "-c", "Release", "--", str(plugin), str(game.resolve()), version], check=True)
+                        "-c", "Release", "--", str(plugin), str(game.resolve()), version],
+                       env={**os.environ, "COMPlus_ReadyToRun": "0"}, check=True)
         output.mkdir(parents=True, exist_ok=True)
         archive = output / "package.zip"
         with ZipFile(archive, "w", ZIP_DEFLATED) as bundle:
