@@ -1,7 +1,7 @@
 {
-  "version": "0.18.11",
+  "version": "0.18.13",
   "engine_sha256": "1e20004a1f45ea650f667e34b09ae7446bbdc1dc53de3c6ff11bf8bb7f5c601a",
-  "zip_sha256": "b9ce88a94f7c2b4edd3b58b5dda075c6cb5c331a0812e4aa1bfd4fad54e3afab",
-  "dll_sha256": "4b3e4ec80c79d512224db0429c9e1b90090dd7b50134de5a3ff71df2bd50129f",
-  "source_commit": "94f391e25b91358758fd5822af120ea21d3f727e"
+  "zip_sha256": "bb10dd77f12d4bf456edd8e25d7dae3477f282758197983052ff3527a4042399",
+  "dll_sha256": "ef4202ea374761f103c3b452f5d4a24c55d12bf9019e325ba79305bbc7035d05",
+  "source_commit": "59be0081891e6aace35b934f38b05ed12f2ebf36"
 }
