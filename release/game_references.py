@@ -9,7 +9,7 @@ from zipfile import ZipFile
 
 ENGINE = "4.0.0.3169"
 ENGINE_SHA = "1e20004a1f45ea650f667e34b09ae7446bbdc1dc53de3c6ff11bf8bb7f5c601a"
-URL = f"https://se2-online.yellow51.dev/updates/Y51_SE2Online-DedicatedRuntime-{ENGINE}-win-x64.zip"
+URL = f"https://se2.online/updates/Y51_SE2Online-DedicatedRuntime-{ENGINE}-win-x64.zip"
 ARCHIVE_SIZE = 7357079452
 # Game2 root DLL entries and the ZIP64 central directory. Each byte range has its own digest.
 RANGES = (

@@ -16,7 +16,7 @@ from game_references import ENGINE, ENGINE_SHA, fetch_game, verify_engine
 ROOT = Path(__file__).resolve().parents[1]
 CHANNEL = ROOT / "updates" / f"stable-{ENGINE}.json"
 SOURCE = "https://github.com/yellow5111/SE2Online.git"
-FEED = "https://se2-online.yellow51.dev/version.php"
+FEED = "https://se2.online/version.php"
 DLL = "Y51_SE2Online.dll"
 ASSEMBLY = "Y51_SE2Online/Properties/AssemblyInfo.cs"
 # Git tree/blob IDs from the initial Linux runtime. A DLL-only installer cannot update these.
