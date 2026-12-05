@@ -12,6 +12,10 @@ from tempfile import TemporaryDirectory
 import time
 
 
+# AMP stores these stage types as integers when it serializes an instance.
+FETCH_URL_TYPES = ("FetchURL", 1)
+EXECUTABLE_TYPES = ("Executable", 8)
+
 SETTING = re.compile(rb"^App\.UpdateSources=([^\r\n]*)", re.MULTILINE)
 LEGACY_UPDATER = ("https://raw.githubusercontent.com/vileider/se2-ubuntu-amp/"
                   "9eb1cd5dd5ede09b8b016adaf180557329def263/update_plugin.py")
@@ -39,13 +43,13 @@ def planned_stages(current, stages):
     )
     downloads = [
         index for index, stage in enumerate(current)
-        if stage.get("UpdateSource") == "FetchURL"
+        if stage.get("UpdateSource") in FETCH_URL_TYPES
         and stage.get("UpdateSourceArgs") == "update_plugin.py"
         and upstream.fullmatch(str(stage.get("UpdateSourceData", "")))
     ]
     runners = [
         index for index, stage in enumerate(current)
-        if stage.get("UpdateSource") == "Executable"
+        if stage.get("UpdateSource") in EXECUTABLE_TYPES
         and re.search(r"\bupdate_plugin[.]py\b", str(stage.get("UpdateSourceArgs", "")))
         and (
             stage.get("UpdateStageName") == stages[1]["UpdateStageName"]

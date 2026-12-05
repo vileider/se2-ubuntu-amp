@@ -51,6 +51,14 @@ class PanelUpdateTests(unittest.TestCase):
             self.assertFalse(panel.needs_change(cfg.read_bytes(), STAGES))
             self.assertEqual([p.read_bytes() for p in cfg.parent.glob("*.before-y51-*")], [raw])
 
+    def test_refreshes_amp_serialized_numeric_stages(self):
+        numeric = [{**step, "UpdateSource": {"FetchURL": 1, "Executable": 8}[step["UpdateSource"]]}
+                   for step in STAGES]
+        numeric[0]["UpdateSourceData"] = panel.LEGACY_UPDATER
+        expected = [{**numeric[0], "UpdateSourceData": STAGES[0]["UpdateSourceData"]}, *numeric[1:]]
+        self.assertEqual(panel.planned_stages(numeric, STAGES), expected)
+        self.assertEqual(panel.planned_stages(expected, STAGES), expected)
+
     def test_rejects_duplicate_managed_downloaders_or_a_reversed_pipeline(self):
         for stages in ([*STAGES, STAGES[0]], [STAGES[1], STAGES[0]]):
             with self.subTest(stages=stages), self.assertRaisesRegex(ValueError, "preserving update stages"):
