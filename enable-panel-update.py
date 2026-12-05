@@ -24,22 +24,59 @@ def setting(data):
     return matches[0]
 
 
+def planned_stages(current, stages):
+    if not isinstance(current, list) or not all(isinstance(stage, dict) for stage in current):
+        raise ValueError("Expected an array of AMP update stages")
+    legacy_download = {**stages[0], "UpdateSourceData": LEGACY_UPDATER}
+    if not current or current in (stages[:2], [legacy_download, stages[1]]):
+        return stages
+
+    # AMP versions can serialize extra fields. Identify the managed downloader
+    # by its repository and destination, and preserve all unrelated stages.
+    upstream = re.compile(
+        r"https://raw[.]githubusercontent[.]com/vileider/se2-ubuntu-amp/"
+        r"(?:main|[0-9a-f]{40})/update_plugin[.]py"
+    )
+    downloads = [
+        index for index, stage in enumerate(current)
+        if stage.get("UpdateSource") == "FetchURL"
+        and stage.get("UpdateSourceArgs") == "update_plugin.py"
+        and upstream.fullmatch(str(stage.get("UpdateSourceData", "")))
+    ]
+    runners = [
+        index for index, stage in enumerate(current)
+        if stage.get("UpdateSource") == "Executable"
+        and re.search(r"\bupdate_plugin[.]py\b", str(stage.get("UpdateSourceArgs", "")))
+        and (
+            stage.get("UpdateStageName") == stages[1]["UpdateStageName"]
+            or stage.get("UpdateSourceData") in ("/usr/bin/python3", "/bin/python3", "python3")
+        )
+    ]
+    if len(downloads) != 1 or len(runners) != 1 or downloads[0] >= runners[0]:
+        raise ValueError("Could not identify one managed Y51 downloader followed by its installer; preserving update stages")
+    index = downloads[0]
+    result = current.copy()
+    result[index] = {**current[index], **{
+        key: stages[0][key]
+        for key in ("UpdateSourceData", "OverwriteExistingFiles", "SkipOnFailure")
+    }}
+    return result
+
+
 def needs_change(data, stages):
     current = json.loads(setting(data)[1])
-    if current == stages:
-        return False
-    legacy = [{**stages[0], "UpdateSourceData": LEGACY_UPDATER}, *stages[1:]]
-    if current and current not in (stages[:2], legacy[:2], legacy):
-        raise ValueError("Instance already has custom update stages; preserving them")
-    return True
+    return current != planned_stages(current, stages)
 
 
 def install(cfg, stages):
     data = cfg.read_bytes()
-    if not needs_change(data, stages):
+    entry = setting(data)
+    current = json.loads(entry[1])
+    updated = planned_stages(current, stages)
+    if updated == current:
         return
-    start, end = setting(data).span(1)
-    encoded = json.dumps(stages, separators=(",", ":")).encode()
+    start, end = entry.span(1)
+    encoded = json.dumps(updated, separators=(",", ":")).encode()
     with TemporaryDirectory(dir=cfg.parent) as tmp:
         new = Path(tmp) / cfg.name
         shutil.copy2(cfg, new)
@@ -94,7 +131,7 @@ def main(instance):
     else:
         entry = cfg.read_bytes()
     if needs_change(entry, stages):
-        raise ValueError("App.UpdateSources is still empty after applying the change")
+        raise ValueError("The container did not load the updated Y51 stage")
     print("SE2_UPDATE_STAGES_OK (" + ("container" if was_running else "offline instance") + ")")
 
 

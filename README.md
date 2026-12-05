@@ -109,7 +109,7 @@ If the public template has update stages but the instance's `GenericModule.kvp` 
 sudo -iu amp python3 /home/amp/.ampdata/instances/ADS01/Plugins/ADSModule/DeploymentTemplates/vileider-se2-ubuntu-amp-main/enable-panel-update.py MySE201
 ```
 
-The helper backs up `GenericModule.kvp` next to the original. It installs or upgrades the stock Y51 and add-on stages while the instance panel is stopped. If the panel was running, the helper restarts it and checks the stages inside the container. After `SE2_UPDATE_STAGES_OK (container)`, open the game instance and click **Status → Update**. If the check reports `offline instance`, start the instance in ADS first.
+The helper backs up `GenericModule.kvp` next to the original. It installs the stock stages on a new setup, or refreshes the existing managed Y51 download while preserving local stages. It changes the configuration while the instance panel is stopped. If the panel was running, the helper restarts it and checks the stages inside the container. After `SE2_UPDATE_STAGES_OK (container)`, open the game instance and click **Status → Update**. If the check reports `offline instance`, start the instance in ADS first.
 
 ### Automatic Linux releases
 

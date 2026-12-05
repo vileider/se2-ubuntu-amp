@@ -32,6 +32,30 @@ class PanelUpdateTests(unittest.TestCase):
             data = ORIGINAL.replace(b"[]", json.dumps(stages).encode())
             self.assertTrue(panel.needs_change(data, STAGES))
 
+    def test_refresh_only_replaces_the_managed_downloader_in_a_custom_pipeline(self):
+        old = dict(STAGES[0], UpdateSourceData=panel.LEGACY_UPDATER, OverwriteExistingFiles=False,
+                   SkipOnFailure=True, ExtraSerializedField="leave this alone")
+        before = {"UpdateSource": "Executable", "UpdateStageName": "Local preparation"}
+        between = {"UpdateSource": "FetchURL", "UpdateStageName": "Local add-on", "UpdateSourceArgs": "addon.py"}
+        after = {"UpdateSource": "Executable", "UpdateStageName": "Local verification"}
+        custom = [before, old, between, STAGES[1], after]
+        expected = [before, dict(old, UpdateSourceData=STAGES[0]["UpdateSourceData"],
+                                OverwriteExistingFiles=True, SkipOnFailure=False), between, STAGES[1], after]
+        raw = ORIGINAL.replace(b"[]", json.dumps(custom).encode())
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Path(tmp) / "GenericModule.kvp"
+            cfg.write_bytes(raw)
+            self.assertTrue(panel.needs_change(raw, STAGES))
+            panel.install(cfg, STAGES)
+            self.assertEqual(json.loads(panel.setting(cfg.read_bytes())[1]), expected)
+            self.assertFalse(panel.needs_change(cfg.read_bytes(), STAGES))
+            self.assertEqual([p.read_bytes() for p in cfg.parent.glob("*.before-y51-*")], [raw])
+
+    def test_rejects_duplicate_managed_downloaders_or_a_reversed_pipeline(self):
+        for stages in ([*STAGES, STAGES[0]], [STAGES[1], STAGES[0]]):
+            with self.subTest(stages=stages), self.assertRaisesRegex(ValueError, "preserving update stages"):
+                panel.planned_stages(stages, STAGES)
+
     def test_rejects_custom_and_duplicate_settings(self):
         for data in (ORIGINAL.replace(b"[]", b'[{"UpdateSource":"Other"}]'), ORIGINAL * 2):
             with self.subTest(data=data), self.assertRaises(ValueError):
