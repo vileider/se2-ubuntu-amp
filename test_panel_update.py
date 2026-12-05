@@ -26,6 +26,12 @@ class PanelUpdateTests(unittest.TestCase):
             self.assertEqual(panel.SETTING.sub(b"App.UpdateSources=[]", data), ORIGINAL)
             self.assertEqual([p.read_bytes() for p in cfg.parent.glob("*.before-y51-*")], [ORIGINAL])
 
+    def test_migrates_existing_stock_update_stages(self):
+        legacy = [{**STAGES[0], "UpdateSourceData": panel.LEGACY_UPDATER}, *STAGES[1:]]
+        for stages in (legacy[:2], legacy):
+            data = ORIGINAL.replace(b"[]", json.dumps(stages).encode())
+            self.assertTrue(panel.needs_change(data, STAGES))
+
     def test_rejects_custom_and_duplicate_settings(self):
         for data in (ORIGINAL.replace(b"[]", b'[{"UpdateSource":"Other"}]'), ORIGINAL * 2):
             with self.subTest(data=data), self.assertRaises(ValueError):

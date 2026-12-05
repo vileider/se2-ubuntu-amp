@@ -13,6 +13,8 @@ import time
 
 
 SETTING = re.compile(rb"^App\.UpdateSources=([^\r\n]*)", re.MULTILINE)
+LEGACY_UPDATER = ("https://raw.githubusercontent.com/vileider/se2-ubuntu-amp/"
+                  "9eb1cd5dd5ede09b8b016adaf180557329def263/update_plugin.py")
 
 
 def setting(data):
@@ -26,7 +28,8 @@ def needs_change(data, stages):
     current = json.loads(setting(data)[1])
     if current == stages:
         return False
-    if current and current != stages[:2]:
+    legacy = [{**stages[0], "UpdateSourceData": LEGACY_UPDATER}, *stages[1:]]
+    if current and current not in (stages[:2], legacy[:2], legacy):
         raise ValueError("Instance already has custom update stages; preserving them")
     return True
 

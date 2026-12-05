@@ -1,6 +1,6 @@
 # Space Engineers 2 dedicated server on Ubuntu with AMP
 
-Run a headless **Space Engineers 2 4.0.0.3169** server with Y51 SE2 Online on Ubuntu 24.04 x86-64. The initial installation uses Y51 0.18.5. **Status → Update** installs the [current Linux release](updates/stable-4.0.0.3169.json). CubeCoders AMP manages the Linux process, console commands, player count, world saves and shutdown. Players use the matching Y51 client plugin. This is an unofficial community port.
+Run a headless **Space Engineers 2 4.0.0.3169** server with Y51 SE2 Online on Ubuntu 24.04 x86-64. The initial installation uses Y51 0.18.5. **Status → Update** installs the [compatible Linux release](#update-the-plugin-from-the-amp-panel). CubeCoders AMP manages the Linux process, console commands, player count, world saves and shutdown. Players use the matching Y51 client plugin. This is an unofficial community port.
 
 The original deployment hosted a world in Docker, accepted an in-game LAN connection, saved on shutdown and loaded an imported world with a planet. The server runs with .NET 10 and Pulsar for Linux. LinuxCompat2 and native wrappers still use components from the Windows game runtime. The installation below reconstructs that deployment from upstream downloads on your own host.
 
@@ -70,7 +70,7 @@ After `SE2_CONTRACT_ADMIN_OK`, start the game. Use the server's **Console**. The
 
 Completion uses the game's terminal reward operation, including credits, physical items, block unlocks and sector progression as defined by that contract. In faction mode the native reward can reach multiple faction members. Check which contract was previously finished before using this on a rollback. Past payouts missing from the recovered contract history cannot be detected. The command requires a loaded issuing terminal and refuses ambiguous contracts, mixed progress within the group, conflicts with another active group, global contract sharing and repeatable contracts.
 
-The normal **Status → Update** button selects the published stable Y51 DLL. The optional contract-admin installer above supports the 0.18.5 base only. On newer releases use the separate [SE2 Mission Recovery add-on](https://github.com/vileider/se2-kemik-recovery) for mission recovery from the AMP console.
+The normal **Status → Update** button installs the published AMP release. The optional contract-admin installer above supports the 0.18.5 base only. On newer releases use the separate [SE2 Mission Recovery add-on](https://github.com/vileider/se2-kemik-recovery) for mission recovery from the AMP console.
 
 ## Update the plugin from the AMP panel
 
@@ -78,7 +78,11 @@ With the public template, select **Fetch Latest** in ADS once, then use **Update
 
 When you want to install an update, stop the game in AMP and wait for the final save. Inside that game instance, click **Status → Update**, then **Start** when the update task completes. Look for `SE2_HOSTING_READY` and join with the matching Y51 client. Repeating **Update** on the installed release reports its version and keeps the previous backup.
 
-The update checks the engine and package hashes and replaces `Plugin/Y51_SE2Online.dll`. To roll back, stop the game and restore `Plugin/Y51_SE2Online.dll.previous` under the original DLL name. Match the client version to the restored plugin.
+The updated button selects the Linux Havok channel for SE2 4.0.0.3169. It validates the engine, ZIP, DLL and native bridge hashes. A single switch selects both binaries for the next **Start**. Y51 discovers the bridge alongside the selected DLL and respects the existing `Network.HavokMultithreading` and `Network.HavokThreads` settings. Look for `havok-mt: enabled across ... threads` in the console.
+
+To roll back, stop the game and rename `Plugin/Y51_SE2Online.dll.previous` to `Plugin/Y51_SE2Online.dll`. Preserve the symbolic link when the previous release is a pair, so the rollback selects both binaries. Match the client version to the restored plugin.
+
+Instances with an older pinned updater need to refresh their template or run the managed update-stage helper below once. The standard channel remains available to old buttons.
 
 ### One-time setup for the original LOCAL/KntSE2 template
 
@@ -105,15 +109,15 @@ If the public template has update stages but the instance's `GenericModule.kvp` 
 sudo -iu amp python3 /home/amp/.ampdata/instances/ADS01/Plugins/ADSModule/DeploymentTemplates/vileider-se2-ubuntu-amp-main/enable-panel-update.py MySE201
 ```
 
-The helper backs up `GenericModule.kvp` next to the original. It copies the two update stages into the existing instance while its panel is stopped. If the panel was running, the helper restarts it and checks the stages inside the container. After `SE2_UPDATE_STAGES_OK (container)`, open the game instance and click **Status → Update**. If the check reports `offline instance`, start the instance in ADS first.
+The helper backs up `GenericModule.kvp` next to the original. It installs or upgrades the stock Y51 and add-on stages while the instance panel is stopped. If the panel was running, the helper restarts it and checks the stages inside the container. After `SE2_UPDATE_STAGES_OK (container)`, open the game instance and click **Status → Update**. If the check reports `offline instance`, start the instance in ADS first.
 
 ### Automatic Linux releases
 
 The [Linux release workflow](https://github.com/vileider/se2-ubuntu-amp/actions/workflows/y51-channel.yml) checks the Y51 author's dedicated-server feed twice an hour. Operators can also trigger a check with **Run workflow**. The first build of a newer version locates its version commit in the official source repository, checks the game version and DLL-only compatibility, applies the Linux patch and builds against the pinned dedicated game assemblies. A Linux smoke test loads the DLL and checks the headless platform, profiler, console and save methods.
 
-Only a passing build can publish the versioned ZIP and its checksums together. The existing **Status → Update** button reads this channel on each click, including on already deployed v5/v6 instances. GitHub checks and builds while the server is running. The operator chooses when to stop the game and install the published package.
+Only a passing build can publish the versioned ZIP and its checksums together. Older **Status → Update** buttons read this standard channel on each click. GitHub checks and builds while the server is running. The operator chooses when to stop the game and install the published package.
 
-A failed check leaves the last working package available. Open the workflow run to see the failed step, for example a changed game engine, plugin content, dependency project or Linux patch. GitHub can delay scheduled runs. Engine and content migrations require a separate compatibility update. Downloaded game files stay on the temporary build runner. Published packages contain the Linux Y51 DLL and upstream license.
+A failed check leaves the last working package available. Open the workflow run to see the failed step, for example a changed game engine, plugin content, dependency project or Linux patch. GitHub can delay scheduled runs. Engine and content migrations require a separate compatibility update. Downloaded game files stay on the build machine. Standard packages contain the Linux Y51 DLL and upstream license. The separate Havok release also includes the native bridge. That channel is pinned to the tested Y51 and physics binary, independently of the scheduled standard channel. Build and publish it with local Game2 references using `python tools/publish-y51-from-archive.py 0.18.14 /path/to/game2-dll.tar.gz --havok`.
 
 ### File Manager fallback for 0.18.4
 

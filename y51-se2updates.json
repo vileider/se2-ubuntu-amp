@@ -3,7 +3,7 @@
     "UpdateStageName": "Download the Y51 plugin updater",
     "UpdateSourcePlatform": "Linux",
     "UpdateSource": "FetchURL",
-    "UpdateSourceData": "https://raw.githubusercontent.com/vileider/se2-ubuntu-amp/9eb1cd5dd5ede09b8b016adaf180557329def263/update_plugin.py",
+    "UpdateSourceData": "https://raw.githubusercontent.com/vileider/se2-ubuntu-amp/a1c81e982723e728caf271a37d76843b661b4387/update_plugin.py",
     "UpdateSourceTarget": "{{$FullBaseDir}}",
     "UpdateSourceArgs": "update_plugin.py",
     "OverwriteExistingFiles": true,

@@ -1,0 +1,216 @@
+diff --git a/Y51_SE2Online/Y51_SE2Online/KeenNetcode/HavokMultithreading.cs b/Y51_SE2Online/Y51_SE2Online/KeenNetcode/HavokMultithreading.cs
+index c27e76b..5ac6e10 100644
+--- a/Y51_SE2Online/Y51_SE2Online/KeenNetcode/HavokMultithreading.cs
++++ b/Y51_SE2Online/Y51_SE2Online/KeenNetcode/HavokMultithreading.cs
+@@ -177,6 +177,7 @@ internal static unsafe class HavokMultithreading
+     private static delegate* unmanaged[Cdecl]<nint, nint, void> s_worldStepSolve;
+ 
+     // Original modifier virtual method pointers for slots that mutate shared state across threads.
++    // Keep the full arguments read by this build's native callbacks, including the Windows stack arguments.
+     private static delegate* unmanaged[Cdecl]<nint, nint, nint, nint, nint, nint, void> s_origBreakSlot7;
+     private static delegate* unmanaged[Cdecl]<nint, nint, nint, nint, nint, nint, nint, nint, void> s_origBreakSlot9;
+ 
+@@ -408,10 +409,12 @@ internal static unsafe class HavokMultithreading
+ 
+     private static void InitializeNative()
+     {
+-        nint baseAddr = GetModuleHandleW("VRage.Physics.Native.dll");
++        nint baseAddr = OperatingSystem.IsLinux() ? LinuxHavokBridge.GetImage() : GetModuleHandleW("VRage.Physics.Native.dll");
+         if (baseAddr == 0)
+         {
+-            GameLog.Instance.Warn("havok-mt: VRage.Physics.Native.dll is not loaded; keeping single-threaded Havok physics");
++            GameLog.Instance.Warn(OperatingSystem.IsLinux()
++                ? "havok-mt: LinuxCompat physics bridge or supported image unavailable; keeping single-threaded Havok physics"
++                : "havok-mt: VRage.Physics.Native.dll is not loaded; keeping single-threaded Havok physics");
+             return;
+         }
+ 
+@@ -438,9 +441,9 @@ internal static unsafe class HavokMultithreading
+         }
+ 
+         // 1. Allocate and construct hkDefaultTaskQueue via Havok's own allocator.
+-        var hkAlloc = *(delegate* unmanaged[Cdecl]<int, ulong*, int, nint>*)(baseAddr + RvaHkGlobalAllocPtr);
+-        var hkTag = *(delegate* unmanaged[Cdecl]<nint, nint, void>*)(baseAddr + RvaHkGlobalTagPtr);
+-        var taskQueueCtor = (delegate* unmanaged[Cdecl]<nint, HkDefaultTaskQueueCinfo*, nint>)(baseAddr + RvaTaskQueueCtor);
++        var hkAlloc = (delegate* unmanaged[Cdecl]<int, ulong*, int, nint>)Forward(0, *(nint*)(baseAddr + RvaHkGlobalAllocPtr));
++        var hkTag = (delegate* unmanaged[Cdecl]<nint, nint, void>)Forward(1, *(nint*)(baseAddr + RvaHkGlobalTagPtr));
++        var taskQueueCtor = (delegate* unmanaged[Cdecl]<nint, HkDefaultTaskQueueCinfo*, nint>)Forward(2, baseAddr + RvaTaskQueueCtor);
+ 
+         ulong allocSize = TaskQueueAllocBytes;
+         nint queueObj = hkAlloc(0, &allocSize, 0);
+@@ -479,11 +482,11 @@ internal static unsafe class HavokMultithreading
+         s_hkTaskQueue = hkTaskQueue;
+ 
+         s_taskQueueCtor = taskQueueCtor;
+-        s_taskQueueClose = (delegate* unmanaged[Cdecl]<nint, void>)(baseAddr + RvaTaskQueueClose);
+-        s_taskQueueReset = (delegate* unmanaged[Cdecl]<nint, void>)(baseAddr + RvaTaskQueueReset);
+-        s_taskQueueJoin = (delegate* unmanaged[Cdecl]<nint, void>)(baseAddr + RvaTaskQueueJoin);
+-        s_worldStepCollide = (delegate* unmanaged[Cdecl]<nint, HknpStepInput*, nint, void>)(baseAddr + RvaWorldStepCollide);
+-        s_worldStepSolve = (delegate* unmanaged[Cdecl]<nint, nint, void>)(baseAddr + RvaWorldStepSolve);
++        s_taskQueueClose = (delegate* unmanaged[Cdecl]<nint, void>)Forward(3, baseAddr + RvaTaskQueueClose);
++        s_taskQueueReset = (delegate* unmanaged[Cdecl]<nint, void>)Forward(4, baseAddr + RvaTaskQueueReset);
++        s_taskQueueJoin = (delegate* unmanaged[Cdecl]<nint, void>)Forward(5, baseAddr + RvaTaskQueueJoin);
++        s_worldStepCollide = (delegate* unmanaged[Cdecl]<nint, HknpStepInput*, nint, void>)Forward(6, baseAddr + RvaWorldStepCollide);
++        s_worldStepSolve = (delegate* unmanaged[Cdecl]<nint, nint, void>)Forward(7, baseAddr + RvaWorldStepSolve);
+ 
+         // 2. Guard Keen custom hknpModifier virtual methods that mutate shared state across threads.
+         if (!InstallModifierGuards(baseAddr, out string guardError))
+@@ -500,8 +503,8 @@ internal static unsafe class HavokMultithreading
+         s_savedStepCollideBytes = ReadBytes(baseAddr + RvaStepCollide, 14);
+         s_savedStepSolveBytes = ReadBytes(baseAddr + RvaStepSolve, 14);
+ 
+-        nint collideDetourPtr = (nint)(delegate* unmanaged[Cdecl]<nint, float, void>)&StepCollideDetour;
+-        nint solveDetourPtr = (nint)(delegate* unmanaged[Cdecl]<nint, float, void>)&StepSolveDetour;
++        nint collideDetourPtr = Callback(0, (nint)(delegate* unmanaged[Cdecl]<nint, float, void>)&StepCollideDetour);
++        nint solveDetourPtr = Callback(1, (nint)(delegate* unmanaged[Cdecl]<nint, float, void>)&StepSolveDetour);
+ 
+         if (!WriteAbsoluteJump(baseAddr + RvaStepCollide, collideDetourPtr))
+         {
+@@ -688,7 +691,14 @@ internal static unsafe class HavokMultithreading
+         if (queue != 0 && s_taskQueueJoin != null)
+         {
+             // Blocks inside Havok's native BlockingThreadContext semaphore loop until s_taskQueueClose(queue) is called.
+-            s_taskQueueJoin(queue);
++            try
++            {
++                s_taskQueueJoin(queue);
++            }
++            finally
++            {
++                if (OperatingSystem.IsLinux()) LinuxHavokBridge.CleanupWorker();
++            }
+         }
+     }
+ 
+@@ -948,30 +958,30 @@ internal static unsafe class HavokMultithreading
+ 
+     private static bool InstallModifierGuards(nint baseAddr, out string error)
+     {
+-        s_origBreakSlot7 = (delegate* unmanaged[Cdecl]<nint, nint, nint, nint, nint, nint, void>)(baseAddr + RvaBreakSlot7);
+-        s_origBreakSlot9 = (delegate* unmanaged[Cdecl]<nint, nint, nint, nint, nint, nint, nint, nint, void>)(baseAddr + RvaBreakSlot9);
++        s_origBreakSlot7 = (delegate* unmanaged[Cdecl]<nint, nint, nint, nint, nint, nint, void>)Forward(8, baseAddr + RvaBreakSlot7);
++        s_origBreakSlot9 = (delegate* unmanaged[Cdecl]<nint, nint, nint, nint, nint, nint, nint, nint, void>)Forward(9, baseAddr + RvaBreakSlot9);
+ 
+-        s_origContactSlot7 = (delegate* unmanaged[Cdecl]<nint, nint, nint, nint, nint, nint, void>)(baseAddr + RvaContactSlot7);
+-        s_origContactSlot9 = (delegate* unmanaged[Cdecl]<nint, nint, nint, nint, nint, nint, nint, nint, void>)(baseAddr + RvaContactSlot9);
++        s_origContactSlot7 = (delegate* unmanaged[Cdecl]<nint, nint, nint, nint, nint, nint, void>)Forward(10, baseAddr + RvaContactSlot7);
++        s_origContactSlot9 = (delegate* unmanaged[Cdecl]<nint, nint, nint, nint, nint, nint, nint, nint, void>)Forward(11, baseAddr + RvaContactSlot9);
+ 
+-        s_origCharSlot7 = (delegate* unmanaged[Cdecl]<nint, nint, nint, nint, nint, nint, void>)(baseAddr + RvaCharSlot7);
+-        s_origCharSlot12 = (delegate* unmanaged[Cdecl]<nint, nint, nint, nint, nint, nint, nint, nint, void>)(baseAddr + RvaCharSlot12);
+-        s_origCharSlot13 = (delegate* unmanaged[Cdecl]<nint, nint, nint, nint, nint, nint, nint, void>)(baseAddr + RvaCharSlot13);
++        s_origCharSlot7 = (delegate* unmanaged[Cdecl]<nint, nint, nint, nint, nint, nint, void>)Forward(12, baseAddr + RvaCharSlot7);
++        s_origCharSlot12 = (delegate* unmanaged[Cdecl]<nint, nint, nint, nint, nint, nint, nint, nint, void>)Forward(13, baseAddr + RvaCharSlot12);
++        s_origCharSlot13 = (delegate* unmanaged[Cdecl]<nint, nint, nint, nint, nint, nint, nint, void>)Forward(14, baseAddr + RvaCharSlot13);
+ 
+         // Note: Break[12,13] and Restitution[12,13] run during stepSolve when m_manifolds is read-only/frozen
+         // and only access the caller's unique per-manifold entry or thread-local Jacobian output. Leaving them
+         // in native C++ avoids tens of thousands of Reverse-P/Invoke transitions and lock stalls on giant grids.
+         (nint SlotAddr, nint Replacement, string Name)[] patches =
+         {
+-            (baseAddr + RvaVtBreakHandler + 7 * 8, (nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, nint, nint, nint, void>)&BreakSlot7Guard, "Break[7]"),
+-            (baseAddr + RvaVtBreakHandler + 9 * 8, (nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, nint, nint, nint, nint, nint, void>)&BreakSlot9Guard, "Break[9]"),
++            (baseAddr + RvaVtBreakHandler + 7 * 8, Callback(2, (nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, nint, nint, nint, void>)&BreakSlot7Guard), "Break[7]"),
++            (baseAddr + RvaVtBreakHandler + 9 * 8, Callback(3, (nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, nint, nint, nint, nint, nint, void>)&BreakSlot9Guard), "Break[9]"),
+ 
+-            (baseAddr + RvaVtContactCollector + 7 * 8, (nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, nint, nint, nint, void>)&ContactSlot7Guard, "Contact[7]"),
+-            (baseAddr + RvaVtContactCollector + 9 * 8, (nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, nint, nint, nint, nint, nint, void>)&ContactSlot9Guard, "Contact[9]"),
++            (baseAddr + RvaVtContactCollector + 7 * 8, Callback(4, (nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, nint, nint, nint, void>)&ContactSlot7Guard), "Contact[7]"),
++            (baseAddr + RvaVtContactCollector + 9 * 8, Callback(5, (nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, nint, nint, nint, nint, nint, void>)&ContactSlot9Guard), "Contact[9]"),
+ 
+-            (baseAddr + RvaVtCharacterModifier + 7 * 8, (nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, nint, nint, nint, void>)&CharSlot7Guard, "Character[7]"),
+-            (baseAddr + RvaVtCharacterModifier + 12 * 8, (nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, nint, nint, nint, nint, nint, void>)&CharSlot12Guard, "Character[12]"),
+-            (baseAddr + RvaVtCharacterModifier + 13 * 8, (nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, nint, nint, nint, nint, void>)&CharSlot13Guard, "Character[13]")
++            (baseAddr + RvaVtCharacterModifier + 7 * 8, Callback(6, (nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, nint, nint, nint, void>)&CharSlot7Guard), "Character[7]"),
++            (baseAddr + RvaVtCharacterModifier + 12 * 8, Callback(7, (nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, nint, nint, nint, nint, nint, void>)&CharSlot12Guard), "Character[12]"),
++            (baseAddr + RvaVtCharacterModifier + 13 * 8, Callback(8, (nint)(delegate* unmanaged[Cdecl]<nint, nint, nint, nint, nint, nint, nint, void>)&CharSlot13Guard), "Character[13]")
+         };
+ 
+         for (int i = 0; i < patches.Length; i++)
+@@ -990,15 +1000,37 @@ internal static unsafe class HavokMultithreading
+ 
+     private static void RestoreModifierGuards(nint baseAddr)
+     {
+-        if (s_origBreakSlot7 != null) WritePointerReadOnlyData(baseAddr + RvaVtBreakHandler + 7 * 8, (nint)s_origBreakSlot7);
+-        if (s_origBreakSlot9 != null) WritePointerReadOnlyData(baseAddr + RvaVtBreakHandler + 9 * 8, (nint)s_origBreakSlot9);
++        if (s_origBreakSlot7 != null) WritePointerReadOnlyData(baseAddr + RvaVtBreakHandler + 7 * 8, baseAddr + RvaBreakSlot7);
++        if (s_origBreakSlot9 != null) WritePointerReadOnlyData(baseAddr + RvaVtBreakHandler + 9 * 8, baseAddr + RvaBreakSlot9);
++
++        if (s_origContactSlot7 != null) WritePointerReadOnlyData(baseAddr + RvaVtContactCollector + 7 * 8, baseAddr + RvaContactSlot7);
++        if (s_origContactSlot9 != null) WritePointerReadOnlyData(baseAddr + RvaVtContactCollector + 9 * 8, baseAddr + RvaContactSlot9);
++
++        if (s_origCharSlot7 != null) WritePointerReadOnlyData(baseAddr + RvaVtCharacterModifier + 7 * 8, baseAddr + RvaCharSlot7);
++        if (s_origCharSlot12 != null) WritePointerReadOnlyData(baseAddr + RvaVtCharacterModifier + 12 * 8, baseAddr + RvaCharSlot12);
++        if (s_origCharSlot13 != null) WritePointerReadOnlyData(baseAddr + RvaVtCharacterModifier + 13 * 8, baseAddr + RvaCharSlot13);
++    }
+ 
+-        if (s_origContactSlot7 != null) WritePointerReadOnlyData(baseAddr + RvaVtContactCollector + 7 * 8, (nint)s_origContactSlot7);
+-        if (s_origContactSlot9 != null) WritePointerReadOnlyData(baseAddr + RvaVtContactCollector + 9 * 8, (nint)s_origContactSlot9);
++    private static nint Forward(int index, nint target)
++        => OperatingSystem.IsLinux() ? LinuxHavokBridge.Forward(index, target) : target;
++
++    private static nint Callback(int index, nint target)
++        => OperatingSystem.IsLinux() ? LinuxHavokBridge.Callback(index, target) : target;
++
++    private static bool AllowWrite(nint address, nuint size, bool executable, out uint oldProtection)
++        => OperatingSystem.IsLinux() ? LinuxHavokBridge.AllowWrite(address, size, executable, out oldProtection)
++            : VirtualProtect(address, size, executable ? PageExecuteReadWrite : PageReadWrite, out oldProtection);
++
++    private static void RestoreProtection(nint address, nuint size, bool executable, uint oldProtection)
++    {
++        if (OperatingSystem.IsLinux())
++        {
++            LinuxHavokBridge.Restore(address, size, oldProtection);
++            return;
++        }
+ 
+-        if (s_origCharSlot7 != null) WritePointerReadOnlyData(baseAddr + RvaVtCharacterModifier + 7 * 8, (nint)s_origCharSlot7);
+-        if (s_origCharSlot12 != null) WritePointerReadOnlyData(baseAddr + RvaVtCharacterModifier + 12 * 8, (nint)s_origCharSlot12);
+-        if (s_origCharSlot13 != null) WritePointerReadOnlyData(baseAddr + RvaVtCharacterModifier + 13 * 8, (nint)s_origCharSlot13);
++        if (executable) FlushInstructionCache(GetCurrentProcess(), address, size);
++        VirtualProtect(address, size, oldProtection, out _);
+     }
+ 
+     private static bool SetAllocateWorldMultithreaded(bool multithreaded)
+@@ -1008,12 +1040,11 @@ internal static unsafe class HavokMultithreading
+         byte desired = multithreaded ? (byte)1 : (byte)0;
+         if (*(byte*)patchAddr == desired) return true;
+ 
+-        if (!VirtualProtect(patchAddr, 1, PageExecuteReadWrite, out uint oldProtect))
++        if (!AllowWrite(patchAddr, 1, executable: true, out uint oldProtect))
+             return false;
+ 
+         *(byte*)patchAddr = desired;
+-        FlushInstructionCache(GetCurrentProcess(), patchAddr, 1);
+-        VirtualProtect(patchAddr, 1, oldProtect, out _);
++        RestoreProtection(patchAddr, 1, executable: true, oldProtect);
+         return true;
+     }
+ 
+@@ -1032,22 +1063,21 @@ internal static unsafe class HavokMultithreading
+ 
+     private static bool WriteBytesExecutable(nint address, ReadOnlySpan<byte> bytes)
+     {
+-        if (!VirtualProtect(address, (nuint)bytes.Length, PageExecuteReadWrite, out uint oldProtect))
++        if (!AllowWrite(address, (nuint)bytes.Length, executable: true, out uint oldProtect))
+             return false;
+ 
+         bytes.CopyTo(new Span<byte>((void*)address, bytes.Length));
+-        FlushInstructionCache(GetCurrentProcess(), address, (nuint)bytes.Length);
+-        VirtualProtect(address, (nuint)bytes.Length, oldProtect, out _);
++        RestoreProtection(address, (nuint)bytes.Length, executable: true, oldProtect);
+         return true;
+     }
+ 
+     private static bool WritePointerReadOnlyData(nint address, nint value)
+     {
+-        if (!VirtualProtect(address, (nuint)sizeof(nint), PageReadWrite, out uint oldProtect))
++        if (!AllowWrite(address, (nuint)sizeof(nint), executable: false, out uint oldProtect))
+             return false;
+ 
+         *(nint*)address = value;
+-        VirtualProtect(address, (nuint)sizeof(nint), oldProtect, out _);
++        RestoreProtection(address, (nuint)sizeof(nint), executable: false, oldProtect);
+         return true;
+     }
+ 

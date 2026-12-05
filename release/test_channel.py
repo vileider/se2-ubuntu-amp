@@ -56,6 +56,21 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "refusing to overwrite"):
             self.promote()
 
+    def test_havok_promotion_preserves_the_legacy_channel(self):
+        archive = self.artifact / "package.zip"
+        with ZipFile(archive, "a") as package:
+            package.writestr(channel.HAVOK, b"bridge")
+        paired = self.stable.with_name("stable-havok.json")
+        self.release.update(version=channel.HAVOK_VERSION, source_commit=channel.HAVOK_COMMIT,
+                            zip_sha256=sha256(archive.read_bytes()).hexdigest(),
+                            havok_sha256=sha256(b"bridge").hexdigest())
+        with patch.object(channel, "HAVOK_CHANNEL", paired):
+            self.promote()
+            self.promote()
+        self.assertEqual(json.loads(self.stable.read_bytes()), {"version": "0.18.9"})
+        self.assertEqual(json.loads(paired.read_bytes()), self.release)
+        self.assertTrue(paired.with_name(f"Y51-SE2Online-{channel.HAVOK_VERSION}-Havok-AMP.zip").is_file())
+
     def test_rejected_candidate_leaves_current_channel(self):
         for key, value in (("version", "0.18.8"), ("engine_sha256", "different"), ("dll_sha256", "incorrect"),
                            ("zip_sha256", "incorrect"), ("source_commit", "")):
