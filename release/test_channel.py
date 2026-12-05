@@ -4,6 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError
 from zipfile import ZipFile
 
 import channel
@@ -28,6 +29,20 @@ class ReleaseTests(unittest.TestCase):
         self.release = {"version": "0.18.10", "engine_sha256": channel.ENGINE_SHA,
                         "zip_sha256": sha256(archive.read_bytes()).hexdigest(),
                         "dll_sha256": sha256(b"linux").hexdigest(), "source_commit": "a" * 40}
+
+    def test_forbidden_feed_uses_announced_server_release(self):
+        forbidden = HTTPError(channel.FEED, 403, "Forbidden", {}, None)
+        message = "Version 0.18.14: fixes\n\nFor SE2 4.0.0.3169 (server runtime 4.0.0.3169). Protocol 21."
+        for text, accepted in ((message, True), (message.replace("3169", "3170"), False),
+                               (message.replace("server runtime", "client"), False)):
+            with self.subTest(text=text), patch.object(channel, "release_json", side_effect=[
+                forbidden, [{"commit": {"message": text}, "sha": "a" * 40}],
+            ]):
+                if accepted:
+                    self.assertEqual(channel.latest(), "0.18.14")
+                else:
+                    with self.assertRaises(ValueError):
+                        channel.latest()
 
     def promote(self):
         (self.artifact / "channel.json").write_text(json.dumps(self.release))

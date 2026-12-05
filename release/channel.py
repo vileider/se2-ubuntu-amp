@@ -8,6 +8,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -30,10 +31,33 @@ def number(version):
     return tuple(map(int, version.split(".")))
 
 
-def latest():
-    request = Request(FEED, headers={"User-Agent": "SE2-AMP publisher", "Cache-Control": "no-cache"})
+def release_json(url):
+    request = Request(url, headers={"User-Agent": "SE2-AMP publisher", "Cache-Control": "no-cache"})
     with urlopen(request, timeout=30) as response:
-        package = json.loads(response.read(65537))["server"]
+        return json.loads(response.read(65537))
+
+
+def github_release():
+    # Release announcements accompany changes to the plugin's assembly version on main.
+    url = f"https://api.github.com/repos/yellow5111/SE2Online/commits?sha=main&path={ASSEMBLY}&per_page=1"
+    commits = release_json(url)
+    message = commits[0]["commit"]["message"] if commits else ""
+    version = re.match(r"Version ([0-9]+\.[0-9]+\.[0-9]+):", message)
+    engine = re.search(r"^For SE2 ([0-9.]+) \(server runtime ([0-9.]+)\)\.", message, re.MULTILINE)
+    if not version or not engine or engine[1] != engine[2]:
+        raise ValueError("The latest upstream assembly change does not identify a dedicated server release")
+    print(f"Using the upstream release announcement at {commits[0]['sha']}")
+    return {"version": version[1], "engine": engine[2]}
+
+
+def latest():
+    try:
+        package = release_json(FEED)["server"]
+    except HTTPError as exc:
+        if exc.code != 403:
+            raise
+        print("Y51 update feed returned HTTP 403; checking the author's GitHub release announcement")
+        package = github_release()
     version = package["version"]
     number(version)
     if package.get("engine") != ENGINE:
