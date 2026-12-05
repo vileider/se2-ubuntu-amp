@@ -1,3 +1,9 @@
 **
 !Dockerfile
 !service.py
+!panel_addons.py
+!prepare-runtime.py
+!SE2-Linux.patch
+!updates/
+updates/**
+!updates/se2-panel-v4.pyz

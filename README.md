@@ -4,6 +4,17 @@ Run a headless **Space Engineers 2 4.0.0.3169** server with Y51 SE2 Online on Ub
 
 The original deployment hosted a world in Docker, accepted an in-game LAN connection, saved on shutdown and loaded an imported world with a planet. The server runs with .NET 10 and Pulsar for Linux. LinuxCompat2 and native wrappers still use components from the Windows game runtime. The installation below reconstructs that deployment from upstream downloads on your own host.
 
+## Create a fresh instance from AMP
+
+Use an Ubuntu x86-64 AMP target with Docker enabled. The **Space Engineers 2 Online (Y51, Panel Install)** template uses the published [Linux container image](https://github.com/vileider/se2-ubuntu-amp/pkgs/container/se2-ubuntu-amp). The image contains the Linux tooling. You supply the SE2 **4.0.0.3169** standalone runtime from your own [Y51 download](https://se2-online.yellow51.dev/#downloads).
+
+1. In ADS, add `vileider/se2-ubuntu-amp:main` under **Configuration → Instance Deployment → Configuration Repositories** and click **Fetch Latest**.
+2. Create a new instance using **Space Engineers 2 Online (Y51, Panel Install)**. AMP pulls the image. Open the new instance and keep the game stopped.
+3. On your computer, name the standalone ZIP `se2-standalone.zip`. The ZIP needs `runtime-manifest.json` and the `runtime/` folder at its root or together inside one top-level folder. In the instance's **File Manager**, upload the ZIP to `SpaceEngineers2`. Create that folder if it is absent. Wait for the upload to finish.
+4. Click **Status → Update**. AMP verifies and imports the game files, then runs the Y51 and add-on update stages. Click **Start** once the update finishes and look for `SE2_HOSTING_READY` in **Console**.
+
+Allow space for the ZIP, the extracted runtime and temporary build files. After a successful update you can delete the uploaded ZIP in File Manager. Later updates reuse the installed runtime. This template has its own AMP application ID so existing instances retain their current template and saved worlds.
+
 ## What you need
 
 - Ubuntu 24.04 x86-64, Docker Engine, CubeCoders AMP with Docker instances enabled, Git and Python 3.12.

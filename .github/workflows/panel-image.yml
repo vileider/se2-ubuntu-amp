@@ -1,0 +1,57 @@
+name: Publish SE2 AMP panel image
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/panel-image.yml'
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'prepare-runtime.py'
+      - 'service.py'
+      - 'panel_addons.py'
+      - 'SE2-Linux.patch'
+      - 'updates/se2-panel-v4.pyz'
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency: se2-amp-panel-image
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      IMAGE: ghcr.io/vileider/se2-ubuntu-amp:panel-v1
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest
+      - run: |
+          docker build --target panel --platform linux/amd64 \
+            --label org.opencontainers.image.source=https://github.com/vileider/se2-ubuntu-amp \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" --tag "$IMAGE" .
+      - name: Verify the image as an unprivileged user
+        run: |
+          docker run --rm --user 1000:1000 --entrypoint /bin/sh "$IMAGE" -ec '
+            test -x /ampstart.sh
+            git --version
+            /opt/se2-amp/dotnet/dotnet --list-sdks | grep "^10\."
+            test -s /opt/se2-steam/sdk64/steamclient.so
+            test -s /opt/se2-amp/updates/se2-panel-v4.pyz
+            dir=$(mktemp -d)
+            if python3 -Es /opt/se2-amp/prepare-runtime.py --import-archive "$dir" >"$dir/log" 2>&1; then
+              exit 1
+            fi
+            grep "upload se2-standalone.zip" "$dir/log"
+          '
+      - name: Publish to GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE"
+          docker logout ghcr.io
