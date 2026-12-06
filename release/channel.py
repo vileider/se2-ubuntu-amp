@@ -26,14 +26,20 @@ HAVOK_CHANNEL = ROOT / "updates" / f"stable-havok-{ENGINE}.json"
 HAVOK_SOURCE = ROOT / "release" / "havok"
 HAVOK_VERSION = "0.18.14"
 HAVOK_COMMIT = "f014bc27a3401f2252497be2d947536dd4a5463c"
+NATIVE_LINUX_VERSION = (0, 18, 15)
 HAVOK_PHYSICS_SHA = "23666dfa0b08e4786393b4bbbf856b37d7c43bfc828420c3b57b802f478f457a"
 SOURCE = "https://github.com/yellow5111/SE2Online.git"
 FEED = "https://se2.online/version.php"
 DLL = "Y51_SE2Online.dll"
 ASSEMBLY = "Y51_SE2Online/Properties/AssemblyInfo.cs"
 # Git tree/blob IDs from the initial Linux runtime. A DLL-only installer cannot update these.
-INPUTS = {"Y51_SE2Online/Content": "73e6056a37038779e68aacb449e0756a62d18a2f",
-          "Y51_SE2Online/Y51_SE2Online.csproj": "79eac2f75c910cc2259db6c6433b300559260fa6"}
+INPUTS = {
+    "Y51_SE2Online/Content": {"73e6056a37038779e68aacb449e0756a62d18a2f"},
+    # 0.18.15 excludes side-build directories and optionally compiles the author's build seal.
+    "Y51_SE2Online/Y51_SE2Online.csproj": {
+        "79eac2f75c910cc2259db6c6433b300559260fa6", "c47827b140ac315efeef601e688bb73a6f05aa3a",
+    },
+}
 
 
 def number(version):
@@ -92,20 +98,29 @@ def checkout(target, version):
         if index + 1 < len(changes) and declaration in git(target, "show", f"{changes[index + 1]}:{ASSEMBLY}").splitlines():
             continue  # Metadata changed after the version bump.
         for name, expected in INPUTS.items():
-            if git(target, "rev-parse", f"{commit}:{name}") != expected:
+            if git(target, "rev-parse", f"{commit}:{name}") not in expected:
                 raise ValueError(f"Y51 {version} changed {name}; a DLL-only update needs compatibility review")
         git(target, "checkout", "--quiet", "--detach", commit)
         return commit
     raise ValueError(f"No published source for server release {version} yet")
 
 
+def apply_patch(source, patch):
+    for line in patch.read_text(encoding="utf-8").splitlines():
+        if line.startswith("--- a/"):
+            path = source / line[6:]
+            path.write_bytes(path.read_bytes().replace(b"\r\n", b"\n"))
+    git(source, "-c", "core.autocrlf=false", "apply", "--check", str(patch))
+    git(source, "-c", "core.autocrlf=false", "apply", str(patch))
+
+
 def build_havok(source, game, work, version, commit):
-    if (version, commit) != (HAVOK_VERSION, HAVOK_COMMIT):
+    modern = number(version) >= NATIVE_LINUX_VERSION
+    if not modern and (version, commit) != (HAVOK_VERSION, HAVOK_COMMIT):
         raise ValueError("The Linux Havok port has only been validated for its pinned Y51 source")
     if sha256((game / "VRage.Physics.Native.dll").read_bytes()).hexdigest() != HAVOK_PHYSICS_SHA:
         raise ValueError("The physics library does not match the verified Linux Havok build")
-    git(source, "apply", "--check", str(HAVOK_SOURCE / "managed.patch"))
-    git(source, "apply", str(HAVOK_SOURCE / "managed.patch"))
+    apply_patch(source, HAVOK_SOURCE / ("amp-linux.patch" if modern else "managed.patch"))
     shutil.copyfile(HAVOK_SOURCE / "LinuxHavokBridge.cs",
                     source / "Y51_SE2Online/Y51_SE2Online/KeenNetcode/LinuxHavokBridge.cs")
     bridge = work / HAVOK
@@ -121,13 +136,8 @@ def build(version, output, game=None, havok=False):
         source = work / "source"
         commit = checkout(source, version)
         print(f"Building Y51 {version} at {commit}", flush=True)
-        patch = ROOT / "SE2-Linux.patch"
-        for line in patch.read_text().splitlines():
-            if line.startswith("--- a/"):
-                path = source / line[6:]
-                path.write_bytes(path.read_bytes().replace(b"\r\n", b"\n"))
-        git(source, "-c", "core.autocrlf=false", "apply", "--check", str(patch))
-        git(source, "-c", "core.autocrlf=false", "apply", str(patch))
+        patch = ROOT / ("release/amp-linux.patch" if number(version) >= NATIVE_LINUX_VERSION else "SE2-Linux.patch")
+        apply_patch(source, patch)
         if game is None:
             game = work / "Game2"
             fetch_game(game)
@@ -164,7 +174,8 @@ def promote(artifact, expected):
     if not re.fullmatch("[0-9a-f]{40}", manifest["source_commit"]):
         raise ValueError("Missing upstream commit")
     havok = "havok_sha256" in manifest
-    if havok and (expected, manifest["source_commit"]) != (HAVOK_VERSION, HAVOK_COMMIT):
+    if (havok and number(expected) < NATIVE_LINUX_VERSION
+            and (expected, manifest["source_commit"]) != (HAVOK_VERSION, HAVOK_COMMIT)):
         raise ValueError("The Havok candidate does not match its pinned source")
     channel = HAVOK_CHANNEL if havok else CHANNEL
     current = json.loads(channel.read_bytes()) if channel.exists() else None
@@ -198,12 +209,15 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.action == "check":
         version = latest()
-        current = json.loads(CHANNEL.read_bytes())["version"]
-        needed = number(version) > number(current)
-        print(f"Upstream server {version}; published AMP Linux package {current}; build required: {needed}")
+        variants = []
+        for name, path in (("standard", CHANNEL), ("havok", HAVOK_CHANNEL)):
+            current = json.loads(path.read_bytes())["version"]
+            if number(version) > number(current):
+                variants.append({"variant": name})
+            print(f"Upstream server {version}; published {name} package {current}")
         if os.environ.get("GITHUB_OUTPUT"):
             with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
-                print(f"version={version}\nneeded={str(needed).lower()}", file=out)
+                print(f"version={version}\nneeded={str(bool(variants)).lower()}\nvariants={json.dumps(variants)}", file=out)
     elif args.action == "build":
         build(args.version, args.output.resolve(), args.game, args.havok)
     else:

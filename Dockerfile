@@ -18,10 +18,12 @@ ENTRYPOINT ["/ampstart.sh"]
 CMD []
 
 FROM runtime AS panel
-RUN apt-get update && apt-get install -y --no-install-recommends git libatomic1 +    && apt-get clean && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends git libatomic1 \
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
 COPY --from=sdk /usr/share/dotnet/ /opt/se2-amp/dotnet/
 COPY prepare-runtime.py SE2-Linux.patch /opt/se2-amp/
 COPY updates/se2-panel-v4.pyz /opt/se2-amp/updates/
-RUN /opt/se2-amp/dotnet/dotnet --list-sdks | grep '^10\.' +    && python3 -m py_compile /opt/se2-amp/prepare-runtime.py
+RUN /opt/se2-amp/dotnet/dotnet --list-sdks | grep '^10\.' \
+    && python3 -m py_compile /opt/se2-amp/prepare-runtime.py
 
 FROM runtime AS legacy

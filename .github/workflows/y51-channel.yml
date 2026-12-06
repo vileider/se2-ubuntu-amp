@@ -23,6 +23,7 @@ jobs:
     outputs:
       version: ${{ steps.check.outputs.version }}
       needed: ${{ steps.check.outputs.needed }}
+      variants: ${{ steps.check.outputs.variants }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -35,21 +36,25 @@ jobs:
   build:
     needs: check
     if: needs.check.outputs.needed == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64, se2-y51-build]
     timeout-minutes: 30
+    strategy:
+      matrix:
+        include: ${{ fromJSON(needs.check.outputs.variants) }}
     env:
       VERSION: ${{ needs.check.outputs.version }}
+      VARIANT: ${{ matrix.variant }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
-        with:
-          dotnet-version: '10.0.x'
-      - run: python3 release/channel.py build --version "$VERSION" --output "$RUNNER_TEMP/candidate"
+      - run: |
+          options=()
+          if [[ "$VARIANT" == havok ]]; then options+=(--havok); fi
+          python3 release/channel.py build --version "$VERSION" --game /references/Game2 --output "$RUNNER_TEMP/candidate" "${options[@]}"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: linux-package
+          name: linux-package-${{ matrix.variant }}
           path: ${{ runner.temp }}/candidate/
           retention-days: 2
 
@@ -67,12 +72,14 @@ jobs:
           ref: main
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: linux-package
+          pattern: linux-package-*
           path: ${{ runner.temp }}/candidate
       - run: |
-          python3 release/channel.py promote --version "$VERSION" --output "$RUNNER_TEMP/candidate"
+          for candidate in "$RUNNER_TEMP"/candidate/linux-package-*; do
+            python3 release/channel.py promote --version "$VERSION" --output "$candidate"
+          done
           python3 -m unittest test_update_plugin
-          git add -- "updates/Y51-SE2Online-${VERSION}-AMP.zip" updates/stable-4.0.0.3169.json
+          git add -- "updates/Y51-SE2Online-${VERSION}*-AMP.zip" updates/stable-4.0.0.3169.json updates/stable-havok-4.0.0.3169.json
           if git diff --cached --quiet; then exit 0; fi
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Publish compatible Y51 $VERSION for AMP"
           git push origin HEAD:main
