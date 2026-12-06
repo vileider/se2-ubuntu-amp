@@ -110,10 +110,10 @@
     "Suffix": "s"
   },
   {
-    "DisplayName": "Mody Steam i pluginy GitHub",
+    "DisplayName": "Mody Steam i pluginy GitHub/SE2PL",
     "Category": "Space Engineers 2:rocket_launch",
     "Subcategory": "Dodatki:extension:3",
-    "Description": "Wklej ID lub link Steam Workshop dla SE2 albo link do repozytorium GitHub z se2-addon.json lub z katalogu Pulsar. Zapisz listę. Update pobiera aktualne wersje dodatków serwerowych. Start wczytuje wybrane dodatki.",
+    "Description": "Wklej ID lub link Steam Workshop dla SE2, repozytorium GitHub albo link https://se2pl.dev/plugins/… . Zapisz listę. Update pobiera dodatki. Z SE2PL instalują się wersje sprawdzone na dedykowanym Linuxie.",
     "FieldName": "PanelAddons",
     "InputType": "list",
     "Special": "listfile:./SpaceEngineers2/amp-addons.txt",

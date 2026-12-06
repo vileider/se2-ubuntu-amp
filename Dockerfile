@@ -11,7 +11,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 COPY --from=dotnet /usr/share/dotnet/ /opt/se2-amp/dotnet/
 COPY --from=steam /redist/linux64/ /opt/se2-steam/sdk64/
-COPY service.py panel_addons.py /opt/se2-amp/
+COPY service.py panel_addons.py se2pl_catalog.py /opt/se2-amp/
 RUN /opt/se2-amp/dotnet/dotnet --list-runtimes | grep '^Microsoft.NETCore.App 10\.' \
     && test -s /opt/se2-steam/sdk64/steamclient.so && python3 -m py_compile /opt/se2-amp/service.py
 ENTRYPOINT ["/ampstart.sh"]
@@ -22,7 +22,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends git libatomic1 
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 COPY --from=sdk /usr/share/dotnet/ /opt/se2-amp/dotnet/
 COPY prepare-runtime.py SE2-Linux.patch /opt/se2-amp/
-COPY updates/se2-panel-v4.pyz /opt/se2-amp/updates/
+COPY updates/se2-panel-v5.pyz /opt/se2-amp/updates/
 RUN /opt/se2-amp/dotnet/dotnet --list-sdks | grep '^10\.' \
     && python3 -m py_compile /opt/se2-amp/prepare-runtime.py
 

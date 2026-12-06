@@ -22,7 +22,7 @@ COMPAT_COMMIT = "f713880a05e1ffad2d6b489a6c1bc3c36103e030"
 PANEL_ARCHIVE = "se2-standalone.zip"
 IMPORT_READY = ".se2-import-ready"
 RUNTIME_DIRS = ("Game2", "GameData", "VRage")
-IMPORT_ITEMS = (*RUNTIME_DIRS, "Plugin", "pulsar", "native", "SE2-Licenses.txt", "se2-panel-v4.pyz")
+IMPORT_ITEMS = (*RUNTIME_DIRS, "Plugin", "pulsar", "native", "SE2-Licenses.txt", "se2-panel-v5.pyz")
 MAX_MANIFEST = 16 << 20
 MAX_RUNTIME = 32 << 30
 NATIVE = [
@@ -92,7 +92,7 @@ def build(docker, src, game, project, property_name):
 
 
 def assemble(source, runtime, out, work, compile_plugin, *, move_game=False):
-    shutil.copy2(PROJECT / "updates/se2-panel-v4.pyz", out / "se2-panel-v4.pyz")
+    shutil.copy2(PROJECT / "updates/se2-panel-v5.pyz", out / "se2-panel-v5.pyz")
     y51 = work / "y51"
     prepare_sources(source, y51)
     compile_plugin(y51, runtime / "Game2", "Y51_SE2Online/Y51_SE2Online.csproj", "SE2Bin")
@@ -311,7 +311,7 @@ def stage(source, standalone, dest, docker):
         assemble(source, runtime, out, work, lambda *args: build(docker, *args))
         subprocess.run([*docker, "run", "--rm", "--network", "none", "--user", f"{os.getuid()}:{os.getgid()}",
                         "--entrypoint", "/usr/bin/python3", "-v", f"{out}:/instance:ro", "-w", "/instance",
-                        "local/se2-y51-amp:0.18.4-r2", "-B", "/instance/se2-panel-v4.pyz", "--check"], check=True)
+                        "local/se2-y51-amp:0.18.4-r2", "-B", "/instance/se2-panel-v5.pyz", "--check"], check=True)
         out.rename(dest)
     print(f"Prepared {dest}")
 

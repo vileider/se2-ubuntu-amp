@@ -13,6 +13,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 import panel_addons as addons
+import se2pl_catalog
 import service
 
 
@@ -33,6 +34,57 @@ def registry(xml=HUB_XML):
 
 
 class AddonTests(unittest.TestCase):
+    def test_se2pl_installs_approved_archive_and_starts_offline(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / addons.LIST).write_text("https://se2pl.dev/plugins/se2shipyard/\n")
+            (root / "Game2").mkdir()
+            engine = b"test engine"
+            (root / "Game2/SpaceEngineers2.dll").write_bytes(engine)
+            raw = io.BytesIO()
+            files = {"SE2Shipyard.dll": b"plugin", "SE2Shipyard.deps.json": b"{}", "0Harmony.dll": b"harmony"}
+            with zipfile.ZipFile(raw, "w") as bundle:
+                for name, blob in files.items():
+                    bundle.writestr(name, blob)
+            data = raw.getvalue()
+            package_hash = addons.hashlib.sha256(data).hexdigest()
+            version, dll, commit, _ = se2pl_catalog.APPROVED["se2shipyard"]
+            approved = {"se2shipyard": (version, dll, commit, package_hash)}
+            url = f"https://se2pl.dev/api/download/se2shipyard/{version}"
+            entry = {"id": "se2shipyard", "version": version, "main": dll, "name": "Shipyard",
+                     "commit": commit, "download": url, "sha256": package_hash}
+            with patch.object(se2pl_catalog, "APPROVED", approved), \
+                 patch.object(se2pl_catalog, "ENGINE_SHA256", addons.hashlib.sha256(engine).hexdigest()), \
+                 patch.object(se2pl_catalog, "catalog", return_value=[entry]) as catalog:
+                with patch.object(addons, "fetch", return_value=data) as fetch:
+                    rows = addons.check(root)
+                fetch.assert_called_once_with(url)
+                with patch.object(addons, "fetch", side_effect=AssertionError("network on restart")):
+                    [path] = addons.native_plugins(root, addons.check(root))
+                catalog.assert_called_once()
+                self.assertEqual({name: path.with_name(name).read_bytes() for name in files}, files)
+                self.assertIsNone(addons.pulsar_profile(root, rows))
+                cache = root / "state/amp-addons-cache.json"
+                before = cache.read_bytes()
+                catalog.return_value = [{**entry, "version": "2.0.0"}]
+                with self.assertRaisesRegex(ValueError, "ponownego testu"):
+                    addons.check(root, force=True)
+                self.assertEqual(cache.read_bytes(), before)
+
+    def test_se2pl_rejects_unverified_plugins_and_archive_members(self):
+        with self.assertRaisesRegex(ValueError, "brak wersji sprawdzonej"):
+            addons.resolve([("se2pl", "se2buildvision")])
+        with self.assertRaisesRegex(ValueError, "Status"):
+            addons.resolve([("se2pl", "se2online")])
+        raw = io.BytesIO()
+        with zipfile.ZipFile(raw, "w") as bundle:
+            bundle.writestr("../SE2Shipyard.dll", b"file outside the package")
+        data = raw.getvalue()
+        with self.assertRaisesRegex(ValueError, "struktury"):
+            se2pl_catalog.archive_files(data, {"dll": "SE2Shipyard.dll", "sha256": addons.hashlib.sha256(data).hexdigest()})
+        with self.assertRaisesRegex(ValueError, "podpisu"):
+            se2pl_catalog.verify_signature(b"tampered", "invalid base64")
+
     def test_manifest_install_update_rollback_and_offline_restart(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -95,20 +147,21 @@ class AddonTests(unittest.TestCase):
         self.assertEqual({r["Subcategory"] for r in cfg}, {"Serwer:dns:1", "Świat:public:2", "Dodatki:extension:3"})
         self.assertEqual(next(row["Special"] for row in cfg if row["FieldName"] == "PanelAddons"),
                          f"listfile:./SpaceEngineers2/{addons.LIST}")
-        with zipfile.ZipFile(ROOT / "updates/se2-panel-v4.pyz") as z:
-            for name, source in [("__main__.py", "service.py"), ("panel_addons.py", "panel_addons.py")]:
+        with zipfile.ZipFile(ROOT / "updates/se2-panel-v5.pyz") as z:
+            for name, source in [("__main__.py", "service.py"), ("panel_addons.py", "panel_addons.py"),
+                                 ("se2pl_catalog.py", "se2pl_catalog.py")]:
                 self.assertEqual(z.read(name), (ROOT / source).read_bytes())
         with tempfile.TemporaryDirectory() as tmp:
-            output = subprocess.check_output([sys.executable, "-I", "-X", "utf8", str(ROOT / "updates/se2-panel-v4.pyz"),
+            output = subprocess.check_output([sys.executable, "-I", "-X", "utf8", str(ROOT / "updates/se2-panel-v5.pyz"),
                                               "--check-addons", tmp], encoding="utf-8")
             self.assertIn("Sprawdzono listę (0)", output)
 
     def test_start_and_cold_update_validate_and_run_bundle(self):
         kvp = (ROOT / "y51-se2.kvp").read_text()
         self.assertIn("App.PreStartStages=@IncludeJson[y51-se2start.json]", kvp)
-        self.assertIn("App.CommandLineArgs=-I -u ./se2-panel-v4.pyz ", kvp)
+        self.assertIn("App.CommandLineArgs=-I -u ./se2-panel-v5.pyz ", kvp)
         stages = json.loads((ROOT / "y51-se2start.json").read_bytes())
-        self.assertRegex(stages[0]["UpdateSourceData"], r"/[0-9a-f]{40}/updates/se2-panel-v4[.]pyz$")
+        self.assertRegex(stages[0]["UpdateSourceData"], r"/[0-9a-f]{40}/updates/se2-panel-v5[.]pyz$")
         update = json.loads((ROOT / "y51-se2updates.json").read_bytes())
         self.assertEqual(update[2], {**stages[0], "OverwriteExistingFiles": True})
         self.assertEqual(update[3], stages[1])

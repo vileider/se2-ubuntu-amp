@@ -61,13 +61,13 @@ class PanelImportTests(unittest.TestCase):
                      "GameData/Vanilla/Vanilla.vrgproj", "VRage/GameData/Engine/Engine.vrgproj",
                      "pulsar/Modern.bin", "pulsar/Modern/Local/linux-compat/plugin.dll",
                      "pulsar/Modern/Local/linux-compat/plugin.xml", "Plugin/Y51_SE2Online.dll",
-                     "native/lib/libVRage.Physics.Native.so", "SE2-Licenses.txt", "se2-panel-v4.pyz"):
+                     "native/lib/libVRage.Physics.Native.so", "SE2-Licenses.txt", "se2-panel-v5.pyz"):
             path = ready / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("1133870" if path.name == "steam_appid.txt" else "fixture")
         (ready / "pulsar/Modern.bin").chmod(0o755)
         (ready / "Game2").rename(self.root / "Game2")
-        (self.root / "se2-panel-v4.pyz").write_text("fixture")
+        (self.root / "se2-panel-v5.pyz").write_text("fixture")
         world = self.root / "profile/AppData/SaveGames/World/checkpoint"
         world.parent.mkdir(parents=True)
         world.write_bytes(b"saved world")

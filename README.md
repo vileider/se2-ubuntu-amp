@@ -23,7 +23,7 @@ Allow space for the ZIP, the extracted runtime and temporary build files. After 
 
 ## Add mods and plugins from AMP
 
-Save and stop the game before applying template v6. In ADS, open **Configuration → Instance Deployment**, make sure **Configuration Repositories** includes `vileider/se2-ubuntu-amp:main`, and click **Fetch Latest**. In **Instances**, use **Update Instance** on the SE2 tile, or **Refresh Configuration** in its context menu if available. Once the task finishes, reopen the instance. **Configuration → Space Engineers 2** contains the horizontal tabs **Serwer**, **Świat** and **Dodatki**. The maintained template uses the published AMP image on GitHub Container Registry.
+Save and stop the game before applying template v7. In ADS, open **Configuration → Instance Deployment**, make sure **Configuration Repositories** includes `vileider/se2-ubuntu-amp:main`, and click **Fetch Latest**. In **Instances**, use **Update Instance** on the SE2 tile, or **Refresh Configuration** in its context menu if available. Once the task finishes, reopen the instance. **Configuration → Space Engineers 2** contains the horizontal tabs **Serwer**, **Świat** and **Dodatki**. The maintained template uses the published AMP image on GitHub Container Registry.
 
 If ADS cannot find the template under `--main` or your existing instance uses the local KntSE2 template, you can recover using the **ADS File Manager**. Download [the offline v6 recovery page](updates/repair-panel-v6.html) with GitHub's **Download raw file**, open it locally, and follow the instructions using the three current configuration files from your stopped instance. It builds a ZIP on your computer, preserving the instance settings, and includes the verified launcher. After applying it, add and update mods directly inside the instance.
 
@@ -41,7 +41,7 @@ For an instance whose `Meta.OriginalSource` is `LOCAL-KntSE2-main`, append `--mi
 
 To select a saved world in this instance, set **Świat startowy** to **Istniejący zapis z profilu** and enter its folder name under **Nazwa świata**. For the November test use `Witamy na Verdure november`. The launcher checks the save in `profile/AppData/SaveGames` before asking Y51 to open it.
 
-1. In **Configuration → Space Engineers 2 → Dodatki**, find **Mody Steam i pluginy GitHub**. Click **+**, paste one public GitHub repository URL, Steam Workshop mod URL or SE2 Workshop ID per entry, then save the list.
+1. In **Configuration → Space Engineers 2 → Dodatki**, find **Mody Steam i pluginy GitHub/SE2PL**. Click **+**, paste one public GitHub repository URL, Steam Workshop link or ID, or SE2PL plugin link per entry, then save the list.
 2. With the game stopped, **Status → Update** runs the Y51 updater and refreshes the selected server DLLs. Click **Start** once the update finishes. Startup also installs newly selected add-ons. Ordinary restarts reuse the verified versions on disk. Removing an entry and restarting removes it from the launch arguments.
 3. The game console reports the resolved names and any failed checks. A failed server DLL update leaves the previous verified selection available for the next start.
 
@@ -60,6 +60,8 @@ Create a separate public GitHub repo for the mod. Commit its Linux-headless-comp
 ```
 
 Use a repo-relative DLL path, publish one DLL per manifest (up to 4 MiB), and keep each version at its own path. Select only repositories whose owners you trust to run code on your server. SHA-256 verifies the downloaded bytes against the author's manifest. When releasing a new version, update the version, path and digest. Steam items go through Y51. GitHub repos without a native manifest can be resolved through Pulsar PluginHub-SE2. The original Verdure 9P package retains its v5 pin for compatibility.
+
+Paste an SE2PL plugin page such as `https://se2pl.dev/plugins/se2shipyard`. AMP verifies the catalog signature and package SHA-256. Template v7 approves Shipyard 1.0.1 on SE2 4.0.0.3169. The compatibility test covers loading the plugin and starting a headless world. Shipyard's in-game interface runs on the client. A newer package requires another compatibility test before approval. SE2 Online continues to update through the existing AMP release channel.
 
 The list manages its own selections. Existing manual settings and the original Pulsar profile are preserved. Y51 also loads mods embedded in a world save, so removing a Workshop entry from the panel alone may leave that mod active in an existing world.
 

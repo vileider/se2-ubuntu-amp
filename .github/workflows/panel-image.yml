@@ -10,8 +10,9 @@ on:
       - 'prepare-runtime.py'
       - 'service.py'
       - 'panel_addons.py'
+      - 'se2pl_catalog.py'
       - 'SE2-Linux.patch'
-      - 'updates/se2-panel-v4.pyz'
+      - 'updates/se2-panel-v5.pyz'
 
 permissions:
   contents: read
@@ -41,7 +42,7 @@ jobs:
             git --version
             /opt/se2-amp/dotnet/dotnet --list-sdks | grep "^10\."
             test -s /opt/se2-steam/sdk64/steamclient.so
-            test -s /opt/se2-amp/updates/se2-panel-v4.pyz
+            test -s /opt/se2-amp/updates/se2-panel-v5.pyz
             dir=$(mktemp -d)
             if python3 -Es /opt/se2-amp/prepare-runtime.py --import-archive "$dir" >"$dir/log" 2>&1; then
               exit 1

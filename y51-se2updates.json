@@ -21,9 +21,9 @@
     "UpdateStageName": "Prepare the AMP add-on manager",
     "UpdateSourcePlatform": "Linux",
     "UpdateSource": "FetchURL",
-    "UpdateSourceData": "https://raw.githubusercontent.com/vileider/se2-ubuntu-amp/b39a10448cff1e03b1e1eafa7f938b6d12af25c0/updates/se2-panel-v4.pyz",
+    "UpdateSourceData": "https://raw.githubusercontent.com/vileider/se2-ubuntu-amp/e046b6b1129170a68559b0eeb8743a9ab6fff610/updates/se2-panel-v5.pyz",
     "UpdateSourceTarget": "{{$FullBaseDir}}",
-    "UpdateSourceArgs": "se2-panel-v4.pyz",
+    "UpdateSourceArgs": "se2-panel-v5.pyz",
     "OverwriteExistingFiles": true,
     "SkipOnFailure": false
   },
@@ -32,7 +32,7 @@
     "UpdateSourcePlatform": "Linux",
     "UpdateSource": "Executable",
     "UpdateSourceData": "/usr/bin/python3",
-    "UpdateSourceArgs": "-I -c \"import hashlib,pathlib,sys; sys.exit(0 if hashlib.sha256(pathlib.Path(sys.argv[1]).read_bytes()).hexdigest() == 'f4a22cfae2ff50edfe1987315577dcbcbc3a931b44d0d42c4c5726171da92ee1' else 'Invalid se2-panel-v4.pyz. Remove the damaged file in AMP File Manager and start again.')\" \"{{$FullBaseDir}}se2-panel-v4.pyz\"",
+    "UpdateSourceArgs": "-I -c \"import hashlib,pathlib,sys; sys.exit(0 if hashlib.sha256(pathlib.Path(sys.argv[1]).read_bytes()).hexdigest() == '3c5e71b26a8119ee5b5c810b78a5171fa6938c4e0d88ae7910ecd4d85195cdad' else 'Invalid se2-panel-v5.pyz. Remove the damaged file in AMP File Manager and start again.')\" \"{{$FullBaseDir}}se2-panel-v5.pyz\"",
     "SkipOnFailure": false
   },
   {
@@ -40,7 +40,7 @@
     "UpdateSourcePlatform": "Linux",
     "UpdateSource": "Executable",
     "UpdateSourceData": "/usr/bin/python3",
-    "UpdateSourceArgs": "-I -X utf8 \"{{$FullBaseDir}}se2-panel-v4.pyz\" --update-addons \"{{$FullBaseDir}}.\"",
+    "UpdateSourceArgs": "-I -X utf8 \"{{$FullBaseDir}}se2-panel-v5.pyz\" --update-addons \"{{$FullBaseDir}}.\"",
     "SkipOnFailure": false
   }
 ]
