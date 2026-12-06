@@ -13,6 +13,8 @@ from urllib.request import Request, urlopen
 import xml.etree.ElementTree as ET
 import zipfile
 
+import se2pl_catalog
+
 
 LIST = "amp-addons.txt"
 HUB = "https://codeload.github.com/StarCpt/PluginHub-SE2/zip/refs/heads/main"
@@ -50,6 +52,10 @@ def fetch(url, payload=None):
 def source(value):
     value = str(value).strip()
     url = urlsplit(value)
+    if url.scheme == "https" and url.netloc.lower() == "se2pl.dev":
+        match = re.fullmatch(r"/plugins/([a-z0-9][a-z0-9-]{0,63})/?", url.path)
+        if match and not url.query and not url.fragment:
+            return "se2pl", match[1]
     if url.scheme == "https" and url.netloc.lower() == "github.com":
         parts = url.path.strip("/")
         parts = parts.removesuffix(".git").lower()
@@ -61,7 +67,7 @@ def source(value):
             value = ids[0] if len(ids) == 1 else ""
     if re.fullmatch(r"[0-9]{1,20}", value) and 0 < int(value) < 2**64:
         return "steam", str(int(value))
-    raise ValueError(f"Podaj ID lub link do pozycji Workshop albo link do repozytorium GitHub: {value[:160]}")
+    raise ValueError(f"Podaj ID lub link Steam Workshop, repozytorium GitHub albo link do pluginu SE2PL: {value[:160]}")
 
 
 def pulsar_log(root):
@@ -167,11 +173,19 @@ def resolve(keys):
     ids = [value for kind, value in keys if kind == "steam"]
     steam = dict(steam_items(ids)) if ids else {}
     hub = None
+    catalog = None
     resolved = []
     for kind, key in keys:
         if kind == "steam":
             name, ident = steam[key], key
             notice(f"Znaleziono w Steam Workshop: {name} [ID {key}].")
+        elif kind == "se2pl":
+            if catalog is None and key in se2pl_catalog.APPROVED:
+                catalog = se2pl_catalog.catalog()
+            manifest = se2pl_catalog.release(key, catalog or [])
+            resolved.append({"source": kind, "key": key, "id": manifest["dll"],
+                             "name": manifest["name"], "manifest": manifest})
+            continue
         else:
             if key in BUILTIN:
                 raise ValueError(f"{key} jest już częścią tego serwera.")
@@ -275,10 +289,15 @@ def apply_mods(cfg, rows, previous):
 
 def plugin_path(root, row):
     manifest = row["manifest"]
-    return root / "state/amp-plugins" / row["key"] / manifest["sha256"] / Path(manifest["dll"]).name
+    key = f"se2pl/{row['key']}" if row["source"] == "se2pl" else row["key"]
+    return root / "state/amp-plugins" / key / manifest["sha256"] / Path(manifest["dll"]).name
 
 
 def native_plugins(root, rows):
+    if any(row["source"] == "se2pl" for row in rows):
+        engine = root / "Game2/SpaceEngineers2.dll"
+        if hashlib.sha256(engine.read_bytes()).hexdigest() != se2pl_catalog.ENGINE_SHA256:
+            raise ValueError("SE2PL: pluginy w AMP sprawdzono dla wersji gry 4.0.0.3169.")
     paths = []
     for row in rows:
         repo = row["key"]
@@ -287,7 +306,9 @@ def native_plugins(root, rows):
         manifest = row["manifest"]
         digest = manifest["sha256"]
         path = plugin_path(root, row)
-        if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+        if row["source"] == "se2pl":
+            se2pl_catalog.install(path, manifest, fetch, atomic)
+        elif not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
             old = root / "state/amp-plugins" / VERDURE_DLL
             data = old.read_bytes() if repo == VERDURE_REPO and digest == VERDURE_SHA256 and old.is_file() else b""
             if hashlib.sha256(data).hexdigest() != digest or not data:
